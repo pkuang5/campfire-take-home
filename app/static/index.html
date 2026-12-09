@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Income statement</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    td { padding: 4px 8px; }
+    td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.section td { font-weight: bold; padding-top: 12px; }
+    tr.line td:first-child { padding-left: 24px; }
+    tr.subtotal td { border-top: 1px solid #999; }
+    tr.derived td { font-weight: bold; border-top: 1px solid #333; }
+    tr.net td { border-bottom: 3px double #333; }
+    tr.spacer td { height: 12px; padding: 0; }
+    #error { color: #b00; }
+  </style>
+</head>
+<body>
+  <form id="form">
+    <label>Start <input type="date" id="start" value="2026-01-01" required></label>
+    <label>End <input type="date" id="end" value="2026-03-31" required></label>
+    <button>Show</button>
+  </form>
+  <p id="error"></p>
+  <h2 id="title"></h2>
+  <div id="period"></div>
+  <table id="statement"></table>
+
+  <script>
+    // Rows shown after each section: [label, response field]
+    const DERIVED = {
+      cogs: ["Gross profit", "gross_profit"],
+      operating_expenses: ["Operating income", "operating_income"],
+      other_income: ["Net income", "net_income"],
+    };
+
+    // "-12345.60" -> "(12,345.60)". String handling only, so amounts are never turned into floats.
+    function formatAmount(s) {
+      const negative = s.startsWith("-");
+      const [whole, cents] = (negative ? s.slice(1) : s).split(".");
+      const text = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + cents;
+      return negative ? `(${text})` : text;
+    }
+
+    function addRow(table, className, label, amount) {
+      const row = table.insertRow();
+      row.className = className;
+      row.insertCell().textContent = label;
+      const cell = row.insertCell();
+      cell.className = "amount";
+      cell.textContent = amount === undefined ? "" : formatAmount(amount);
+    }
+
+    async function load() {
+      const start = document.getElementById("start").value;
+      const end = document.getElementById("end").value;
+      const table = document.getElementById("statement");
+      const error = document.getElementById("error");
+      table.replaceChildren();
+      error.textContent = "";
+      document.getElementById("title").textContent = "";
+      document.getElementById("period").textContent = "";
+
+      const response = await fetch(`/income-statement?start=${start}&end=${end}`);
+      const body = await response.json();
+      if (!response.ok) {
+        error.textContent = typeof body.detail === "string" ? body.detail : "Enter a valid start and end date";
+        return;
+      }
+
+      document.getElementById("title").textContent = `${body.company}: Income statement`;
+      document.getElementById("period").textContent = `${body.start} to ${body.end} (${body.currency})`;
+      for (const section of body.sections) {
+        addRow(table, "section", section.title);
+        for (const line of section.lines) {
+          addRow(table, "line", line.name, line.amount);
+        }
+        addRow(table, "subtotal", `Total ${section.title.toLowerCase()}`, section.total);
+        if (DERIVED[section.key]) {
+          const [label, field] = DERIVED[section.key];
+          addRow(table, "spacer", "");
+          addRow(table, field === "net_income" ? "derived net" : "derived", label, body[field]);
+        }
+      }
+    }
+
+    document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); load(); });
+    load();
+  </script>
+</body>
+</html>
