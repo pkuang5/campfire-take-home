@@ -54,21 +54,32 @@ Response shape: [CONTRACT.md](CONTRACT.md); interactive docs at `/docs`
   - Entries on inactive accounts still count
   - Money stays exact (no floats)
 
-## Where AI helped / where I did not trust it
+## Where AI helped
 
-- Helped: used AI as a sounding board; it surfaced edge-case scenarios in the ledger and I decided how to handle each, e.g.
+- Used AI to break the task into smaller chunks:
+  1. Scaffold: load `ledger.json` into typed objects
+  2. Calculation + tests: build the income statement for a date range
+  3. API + tests: `GET /income-statement` returning the statement as JSON
+  4. Page: date pickers and the formatted statement table
+  5. Docs: README and these notes
+- Used AI to write the code, reviewing each piece before committing
+- Used AI to explain Python and FastAPI code I was less familiar with (e.g. comprehensions, `Decimal.quantize`, `jsonable_encoder`), using C# equivalents
+- Used AI as a sounding board; it surfaced edge-case scenarios in the ledger and I decided how to handle each, e.g.
   - Draft JE-019 dated in Q1: include or exclude?
   - JE-008 posted to inactive account 6300: report it?
   - Entries on 01-01 and 03-31: inclusive or exclusive range?
   - Returns/discounts in 4900: how they affect the revenue total
-- Helped: used AI to make the debit/credit rule concrete. "Revenue increases with credits, expenses with debits" was abstract to me, so I asked for a real entry in this ledger for each combination and what business event it represents:
+- Used AI to give me examples from the ledger to help me understand debits and credits:
   - What credits revenue? → JE-002, a sale (revenue up)
   - What debits revenue? → JE-012, a customer return (revenue down, via contra account 4900)
   - What debits an expense? → JE-006, payroll (expense up)
   - What credits an expense? → JE-020, a vendor refund for overbilling (expense down)
-- Pushed back: JE-008 ($2,500.10 Coffee Expo booth) is posted to account 6300 Marketing (legacy), which is now marked inactive (`is_active: false`). AI said we couldn't tell whether the entry was posted before or after the account was deactivated. I argued that since the entry is `posted`, the account must have been active when it was posted, and that is the stronger reason to include it
-- Pushed back: AI took `start`/`end` as plain strings and hand-parsed them, only so bad dates would return 400 with custom messages. That was reimplementing validation FastAPI already does, just to keep a status code we had picked ourselves. And since we control the frontend, whose date pickers always send valid `YYYY-MM-DD`, custom messages would only help someone hand-typing the URL. I asked to type them as dates instead: FastAPI rejects bad input with 422, the parsing code is gone, and the endpoint is 3 lines. Only `start > end` still needs a manual 400
-- Pushed back: AI hand-wrote a 20-line `to_json` that copied every field of the statement into a dict. I asked why not use FastAPI's built-in serializer (`jsonable_encoder`). Checking it showed a trap: by default it turns `Decimal` into float (`9100.0`, `0`), which would break exact money. So it's one call with `custom_encoder={Decimal: money}`, sending every amount out as an exact `"0.00"` string; the API tests assert string amounts so a float would fail them
+
+## Where I pushed back on AI
+
+- JE-008 ($2,500.10 Coffee Expo booth) is posted to account 6300 Marketing (legacy), which is now marked inactive (`is_active: false`). AI said we couldn't tell whether the entry was posted before or after the account was deactivated. I argued that since the entry is `posted`, the account must have been active when it was posted, and that is the stronger reason to include it
+- AI took `start`/`end` as plain strings and hand-parsed them, only so bad dates would return 400 with custom messages. That was reimplementing validation FastAPI already does, just to keep a status code we had picked ourselves. And since we control the frontend, whose date pickers always send valid `YYYY-MM-DD`, custom messages would only help someone hand-typing the URL. I asked to type them as dates instead: FastAPI rejects bad input with 422, the parsing code is gone, and the endpoint is 3 lines. Only `start > end` still needs a manual 400
+- AI hand-wrote a 20-line `to_json` that copied every field of the statement into a dict. I asked why not use FastAPI's built-in serializer (`jsonable_encoder`). Checking it showed a trap: by default it turns `Decimal` into float (`9100.0`, `0`), which would break exact money. So it's one call with `custom_encoder={Decimal: money}`, sending every amount out as an exact `"0.00"` string; the API tests assert string amounts so a float would fail them
 
 ## What I would do next
 
