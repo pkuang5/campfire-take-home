@@ -5,6 +5,7 @@ Income statement (P&L) for Northwind Coffee Roasters over any date range, from `
 - Backend: Python + FastAPI, `GET /income-statement?start=YYYY-MM-DD&end=YYYY-MM-DD`
 - Frontend: one HTML page served by the same app at `/`
 - Decisions, assumptions, and Q1 2026 net income: [NOTES.md](NOTES.md)
+- Video walkthrough: [walkthrough.mp4](walkthrough.mp4)
 
 ## Versions
 
