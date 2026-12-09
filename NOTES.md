@@ -29,7 +29,7 @@
 ## Decisions
 
 Full calculation rules and account → section map: [STATEMENT_LOGIC.md](STATEMENT_LOGIC.md)
-Response shape: Pydantic models in `app/models.py`; interactive docs at `/docs`
+Response shape: [CONTRACT.md](CONTRACT.md); interactive docs at `/docs`
 
 **How each account's amount is calculated**
 - Revenue accounts: `credit − debit`; expense accounts: `debit − credit`
@@ -38,8 +38,9 @@ Response shape: Pydantic models in `app/models.py`; interactive docs at `/docs`
 - Accounts with no activity in range show 0.00
 - Keeps the layout the same for any date range
 
-**Bad input → 400**
-- Missing `start`/`end`, malformed date (not `YYYY-MM-DD`), or `start > end`
+**Bad input → 422 or 400**
+- Missing or malformed date (not `YYYY-MM-DD`) → 422, FastAPI's built-in date validation
+- Valid dates but `start > end` → 400
 
 ## How I checked the numbers
 
@@ -52,7 +53,14 @@ Response shape: Pydantic models in `app/models.py`; interactive docs at `/docs`
   - JE-008 posted to inactive account 6300: report it?
   - Entries on 01-01 and 03-31: inclusive or exclusive range?
   - Returns/discounts in 4900: how they affect the revenue total
-- Pushed back: AI said we couldn't tell if JE-008 was posted before or after 6300 was deactivated; I argued a posted entry implies the account was active at posting time, which is the stronger justification for including it
+- Helped: used AI to make the debit/credit rule concrete. "Revenue increases with credits, expenses with debits" was abstract to me, so I asked for a real entry in this ledger for each combination and what business event it represents:
+  - What credits revenue? → JE-002, a sale (revenue up)
+  - What debits revenue? → JE-012, a customer return (revenue down, via contra account 4900)
+  - What debits an expense? → JE-006, payroll (expense up)
+  - What credits an expense? → JE-020, a vendor refund for overbilling (expense down)
+- Pushed back: JE-008 ($2,500.10 Coffee Expo booth) is posted to account 6300 Marketing (legacy), which is now marked inactive (`is_active: false`). AI said we couldn't tell whether the entry was posted before or after the account was deactivated. I argued that since the entry is `posted`, the account must have been active when it was posted, and that is the stronger reason to include it
+- Pushed back: AI took `start`/`end` as plain strings and hand-parsed them, only so bad dates would return 400 with custom messages. That was reimplementing validation FastAPI already does, just to keep a status code we had picked ourselves. And since we control the frontend, whose date pickers always send valid `YYYY-MM-DD`, custom messages would only help someone hand-typing the URL. I asked to type them as dates instead: FastAPI rejects bad input with 422, the parsing code is gone, and the endpoint is 3 lines. Only `start > end` still needs a manual 400
+- Pushed back: AI hand-wrote a 20-line `to_json` that copied every field of the statement into a dict. I asked why not use FastAPI's built-in serializer (`jsonable_encoder`). Checking it showed a trap: by default it turns `Decimal` into float (`9100.0`, `0`), which would break exact money. So it's one call with `custom_encoder={Decimal: money}`, sending every amount out as an exact `"0.00"` string; the API tests assert string amounts so a float would fail them
 
 ## What I would do next
 
