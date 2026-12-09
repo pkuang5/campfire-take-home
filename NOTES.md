@@ -2,14 +2,15 @@
 
 ## Q1 2026 net income (2026-01-01 to 2026-03-31)
 
-- _TBD_
+- **Net income: −$44,480.14** (a loss; shown as (44,480.14))
+- Gross profit $23,577.75 − operating expenses $68,100.07 = operating income −$44,522.32, plus $42.18 interest income
 
 ## Assumptions
 
-**Inactive accounts are still reported**
-- JE-008 ($2,500.10, 2026-01-20) is posted to inactive account 6300
+**Posted entries to an inactive account still count**
+- JE-008 ($2,500.10, 2026-01-20) is posted to 6300 Marketing (legacy), which is now `is_active: false`
 - Assume 6300 was active when posted, deactivated later
-- `is_active` only blocks new postings; statement never filters on it
+- `is_active` only blocks new postings; the statement never filters on it, so 6300 is listed like any other account
 
 **Date range is inclusive on both ends**
 - `start <= date <= end`, compared as dates, not strings
@@ -44,7 +45,14 @@ Response shape: [CONTRACT.md](CONTRACT.md); interactive docs at `/docs`
 
 ## How I checked the numbers
 
-- _TBD_
+- Had AI compute Q1 in a separate script, independent of the app; it matches (−$44,480.14)
+- Unit tests for the key accounting rules, plus a Q1 golden test:
+  - Drafts and voids excluded
+  - Start and end dates included
+  - Returns/discounts reduce revenue
+  - Vendor credits reduce expenses
+  - Entries on inactive accounts still count
+  - Money stays exact (no floats)
 
 ## Where AI helped / where I did not trust it
 
