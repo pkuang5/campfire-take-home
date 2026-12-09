@@ -19,6 +19,6 @@ def money(amount: Decimal) -> str:
 @app.get("/income-statement")
 def income_statement(start: date, end: date):
     if start > end:
-        raise HTTPException(400, "start must be on or before end")
+        raise HTTPException(400, "start date must be on or before end date")
     # Default encoder turns Decimal into float; send money as exact "0.00" strings instead
     return jsonable_encoder(build_statement(LEDGER, start, end), custom_encoder={Decimal: money})

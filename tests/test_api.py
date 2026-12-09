@@ -41,4 +41,4 @@ def test_missing_or_malformed_date_returns_422(params):
 def test_start_after_end_returns_400():
     r = client.get("/income-statement", params={"start": "2026-03-31", "end": "2026-01-01"})
     assert r.status_code == 400
-    assert r.json() == {"detail": "start must be on or before end"}
+    assert r.json() == {"detail": "start date must be on or before end date"}

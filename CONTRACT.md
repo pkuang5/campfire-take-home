@@ -31,7 +31,7 @@
 **400 Bad Request**: `start > end`
 
 ```jsonc
-{ "detail": "start must be on or before end" }
+{ "detail": "start date must be on or before end date" }
 ```
 
 ## Notes
