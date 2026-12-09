@@ -1,13 +1,13 @@
 # How each field is calculated
 
 ## Per-account amount (algorithm)
-1. Start every revenue/expense account at 0 (balance-sheet accounts excluded)
+1. Start every account with `type` revenue or expense at 0 (asset/liability/equity excluded)
    - Zero-activity accounts still get listed
 2. Go through each journal entry once; skip the whole entry if:
    - status is not `posted`
    - date is outside `start <= date <= end`
 3. For each line in a kept entry:
-   - Skip if the account is `balance_sheet` (the other side of the transaction)
+   - Skip if the account `type` is not revenue or expense (the balance sheet side of the transaction)
    - Revenue account: add credit, subtract debit
    - Expense account: add debit, subtract credit
 4. Each account's running total is its `amount` for the period
