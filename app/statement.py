@@ -42,13 +42,16 @@ class IncomeStatement:
 
 
 def build_statement(ledger: Ledger, start: date, end: date) -> IncomeStatement:
+    # 1. Lookup from account number to account, since journal lines only store the number
     accounts = {a.number: a for a in ledger.accounts}
 
-    # Every income statement account starts at 0 so zero-activity accounts are still listed
+    # 2. Every income statement account starts at 0 so zero-activity accounts are still listed
     amounts: Dict[str, Decimal] = {
         a.number: Decimal("0") for a in ledger.accounts if a.type in ("revenue", "expense")
     }
 
+    # 3. Add up each account's activity from posted entries in the date range
+    #    Revenue: credit − debit; expense: debit − credit; balance sheet lines are skipped
     for entry in ledger.entries:
         if entry.status != "posted" or not (start <= entry.date <= end):
             continue
@@ -61,6 +64,8 @@ def build_statement(ledger: Ledger, start: date, end: date) -> IncomeStatement:
             else:
                 amounts[line.account] += line.debit - line.credit
 
+    # 4. Group accounts into sections by subtype and total each section
+    #    e.g. Revenue = 4000 (35650.75) + 4100 (3000.00) + 4900 (-800.25) → total 37850.50
     sections = []
     for key, title, subtypes in SECTIONS:
         lines = [
@@ -70,11 +75,13 @@ def build_statement(ledger: Ledger, start: date, end: date) -> IncomeStatement:
         ]
         sections.append(Section(key, title, lines, sum((l.amount for l in lines), Decimal("0"))))
 
+    # 5. Subtotals between sections
     totals = {s.key: s.total for s in sections}
     gross_profit = totals["revenue"] - totals["cogs"]
     operating_income = gross_profit - totals["operating_expenses"]
     net_income = operating_income + totals["other_income"]
 
+    # 6. Assemble the statement
     return IncomeStatement(
         company=ledger.company,
         currency=ledger.currency,
